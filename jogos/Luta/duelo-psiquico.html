@@ -10115,6 +10115,11 @@ const Game = {
       if (d.state !== 5030 && d.state !== 1150) { d.change(5030); d.vx = -4; d.vy = -6; d.y = -1; }
       return;
     }
+    if (d.tm && d.tm.r.some((m, k) => k !== d.tm.i && !m.dead)) {   // EQUIPE 3x3: ainda tem lutadora no time — só cai; a próxima entra logo em seguida (sem faixa de K.O. nem câmera lenta)
+      d.dead = true; d.sfx('ko', true); d.tmKO = 0;
+      if (d.state !== 5030 && d.state !== 1150) { d.change(5030); d.vx = -4; d.vy = -6; d.y = -1; }
+      return;
+    }
     d.dead = true; this.roundState = 'ko'; this.rsT = 0; this.slow = 70; this.koBy = d.opp; this.koVictim = d;
     feel(d, 1, 1, 600); feel(d.opp, 0.6, 0.4, 300);
     d.sfx('ko', true);
@@ -10548,6 +10553,7 @@ const Game = {
         }
         return;
       }
+      if (this.tm) for (const f of F) if (f.tmKO != null && ++f.tmKO >= 30 && (f.state === 5110 || f.tmKO > 80)) { tmResolve([f], F.filter(o => o.team !== f.team && o.life > 0)); break; }   // a que caiu sai e a próxima pula
       if (this.tlim && ++this.timerT >= 60) { this.timerT = 0; this.timer--; }   // tempo infinito (tlim 0): o relógio não anda
       if (this.timer <= 0) {
         this.timer = 0; this.roundState = 'timeup'; this.rsT = 0; this.say('TEMPO ESGOTADO', 90);
