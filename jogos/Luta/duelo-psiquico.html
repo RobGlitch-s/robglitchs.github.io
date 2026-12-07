@@ -107,7 +107,7 @@
     <p style="opacity:.8;margin:6px 0 0">Online: cada jogador usa o próprio teclado (qualquer um dos dois esquemas) ou controle; ENTER pergunta se quer sair da sala. Co-op: as duas jogadoras enfrentam juntas uma CPU mais resistente.</p>
     <p style="opacity:.8;margin:6px 0 0">Controles de Xbox, PlayStation (PS3/PS4/PS5, PS2 com adaptador) e genéricos funcionam: □/X = A, ✕/A = B, △/Y = C, ○/B = D, L1/LB = A+B, R1/RB = C+D, START = pausa. Para controles genéricos, configure os botões em OPÇÕES. Comandos considerando a lutadora virada para a direita.</p>
     <p style="margin:8px 0 0"><b>Todas as personagens — Assistentes (meia barra):</b> A+C = Kensou aparece na frente e solta o Super Psycho Ball · B+D = Kula aparece atrás e avança com o Diamond Edge (funciona até apanhando, defendendo ou caída)</p>
-    <p style="margin:4px 0 0"><b>Só a Mix Athena — Ajudantes — botão P (teclado: P; 2 barras):</b> ↓↙←↓↙← + P = a Athena 2003 pula na frente e solta o Super Psycho Ball Attack · ↓↘→↓↘→ + P = a Athena XIV pula atrás e solta o Crystal Shoot · ←↙↓↘→ + P = uma Athena aleatória pula em cima da inimiga e faz o Shining Crystal Bit · →↘↓↙← + P = uma Athena aleatória pula por cima da inimiga e faz o Phoenix Fang Arrow · <b>(1 barra)</b> ↓↙← + P = um clone da Mix corre para trás dela e de dentro sai uma Athena que solta o Psycho Shoot · ↓↘→ + P = o clone corre até a frente da inimiga e de dentro sai uma Athena que faz o Psycho Sword</p>
+    <p style="margin:4px 0 0"><b>Só a Mix Athena — Ajudantes — botão P (teclado: P; 2 barras):</b> ↓↙←↓↙← + P = a Athena 2003 pula na frente e solta o Super Psycho Ball Attack · ↓↘→↓↘→ + P = a Athena XIV pula atrás e solta o Crystal Shoot · ←↙↓↘→ + P = uma Athena aleatória pula em cima da inimiga e faz o Shining Crystal Bit (enquanto ela ainda está no Crystal Bit, ↓↙← + P faz ela soltar o Crystal Shot do golpe dela, sem gastar barra — se a Athena sorteada tiver esse golpe) · →↘↓↙← + P = uma Athena aleatória pula por cima da inimiga e faz o Phoenix Fang Arrow · <b>(1 barra)</b> ↓↙← + P = um clone da Mix corre para trás dela e de dentro sai uma Athena que solta o Psycho Shoot · ↓↘→ + P = o clone corre até a frente da inimiga e de dentro sai uma Athena que faz o Psycho Sword</p>
     <div id="mvList">
     <div class="mv" data-char="kofm">
     <h3>Movimentos</h3>
@@ -3948,12 +3948,26 @@ function scbState(ch) {   // Shining Crystal Bit no chão (1 barra) de cada pers
   if (r == null) r = ids.find(k => { const d = ch.ST[k]; return d && d.crystal && d.super && (d.cost || 1) === 1 && d.any; });
   return (ch._scb = r == null ? 0 : r);
 }
-function mixHelpTry(f) {
-  if (!f.mix || !f.ctrl || f.type === 'A' || Game.roundState !== 'fight' || f.life <= 0 || !f.pr('help')) return false;   // botão P (+ movimento)
+function mixHelpKind(f) {
   const h = f.hist;
   // as sequências longas primeiro (↓↙←↓↙← contém ↓↙←, ←↙↓↘→ contém ↓↘→ ...)
-  const kind = hasMotion(h, MOT.QCB2, 40) ? 'pd03' : hasMotion(h, MOT.QCF2, 40) ? 'xiv' : hasMotion(h, MOT.HCF, 24) ? 'bit' : hasMotion(h, MOT.HCB, 24) ? 'fang'
+  return hasMotion(h, MOT.QCB2, 40) ? 'pd03' : hasMotion(h, MOT.QCF2, 40) ? 'xiv' : hasMotion(h, MOT.HCF, 24) ? 'bit' : hasMotion(h, MOT.HCB, 24) ? 'fang'
     : hasMotion(h, MOT.QCB, 16) ? 'shoot' : hasMotion(h, MOT.QCF, 16) ? 'sword' : null;
+}
+// a ajudante ainda está no Shining Crystal Bit: ↓↙← + P manda ela soltar o Crystal Shot de seguimento (sem gastar barra), se o golpe dela tiver.
+// Roda a cada quadro logo depois de ler os botões (a superpausa do Crystal Bit congela a luta e o botão sumiria do buffer);
+// o comando fica na fila até a janela do golpe abrir. Depois de ←↙↓↘→ o ↓↙← também pode ser lido como →↘↓↙← (fang), por isso os dois valem.
+function mixFollowTry(f) {
+  if (!f.mix || !f.ctrl || f.type === 'A' || Game.roundState !== 'fight' || f.life <= 0 || !f.pr('help')) return false;
+  const b = (Game.helpers || []).find(x => x.hOwner === f);
+  if (!b || b.hKind !== 'bit' || b.hPh !== 1 || b.gone || b.hFollow > 0) return false;
+  const kind = mixHelpKind(f);
+  if (kind !== 'shoot' && kind !== 'fang') return false;
+  b.hFollow = 90; b.hFollowSt = b.state; b.hist.push(2, 1, 4); f.consume(); return true;
+}
+function mixHelpTry(f) {
+  if (!f.mix || !f.ctrl || f.type === 'A' || Game.roundState !== 'fight' || f.life <= 0 || !f.pr('help')) return false;   // botão P (+ movimento)
+  const kind = mixHelpKind(f);
   if (!kind) return false;
   const cost = HELP_COST[kind] * STOCK;
   if (f.power < cost || (Game.helpers || []).some(x => x.hOwner === f)) return false;
@@ -3995,6 +4009,10 @@ function mixHelpStep() {
   for (const h of G.helpers) {
     h.hT++;
     const en = h.hOwner.opp; h.tgt = en; h.invul = 9999; h.inp = { raw: {}, edge: {} }; h.buf = {};
+    if (h.hFollow > 0) {   // comando de seguimento: fica "apertando" A até o Crystal Shot do golpe dela poder sair (ou o golpe mudar)
+      if (h.state !== h.hFollowSt) h.hFollow = 0;
+      else { h.hFollow--; h.buf = { a: 4 }; h.lastPress = h.lastPress || {}; h.lastPress.a = G.frame; }
+    }
     if (h.pause > 0) { h.pause--; continue; }
     if (h.hPh === -1) {   // esperando o clone chegar; depois ela salta de dentro dele
       if (--h.hWait <= 0) { h.hidden = false; h.hPh = 0; h.hT = 0; h.facing = en.x >= h.x ? 1 : -1; h.change(50); const T = 2 * 5.5 / (h.ch.K.grav || 0.5); h.vy = -5.5; h.vx = (h.hLand - h.x) / T * h.facing; }
@@ -10197,6 +10215,7 @@ const Game = {
         else if (this.roundState === 'fight') r = (f.ai || this.ai).think();
         f.readInput(r, e);
       }
+      if (f.mix) mixFollowTry(f);
     }
     // Mix Athena: Q / E (ou L3 / R3, ou os botões MIX do toque) trocam a personagem; a CPU troca sozinha de tempos em tempos
     for (const f of F) if (f.mix) {
