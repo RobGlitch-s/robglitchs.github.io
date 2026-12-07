@@ -107,7 +107,7 @@
     <p style="opacity:.8;margin:6px 0 0">Online: cada jogador usa o próprio teclado (qualquer um dos dois esquemas) ou controle; ENTER pergunta se quer sair da sala. Co-op: as duas jogadoras enfrentam juntas uma CPU mais resistente.</p>
     <p style="opacity:.8;margin:6px 0 0">Controles de Xbox, PlayStation (PS3/PS4/PS5, PS2 com adaptador) e genéricos funcionam: □/X = A, ✕/A = B, △/Y = C, ○/B = D, L1/LB = A+B, R1/RB = C+D, START = pausa. Para controles genéricos, configure os botões em OPÇÕES. Comandos considerando a lutadora virada para a direita.</p>
     <p style="margin:8px 0 0"><b>Todas as personagens — Assistentes (meia barra):</b> A+C = Kensou aparece na frente e solta o Super Psycho Ball · B+D = Kula aparece atrás e avança com o Diamond Edge (funciona até apanhando, defendendo ou caída)</p>
-    <p style="margin:4px 0 0"><b>EQUIPE 3x3 (menu principal):</b> cada lado escolhe 3 lutadoras e luta com uma de cada vez. Quando uma cai, a próxima entra (a que ficou em pé recupera um pouco de vida e o tempo reinicia). Q / E (ou L3 / R3, ou os botões MIX do toque) trocam de lutadora no meio da luta, parada no chão, gastando meia barra. Acabaram as três de um lado, o outro vence. Por enquanto vale contra a CPU e contra amigos no mesmo aparelho.</p>
+    <p style="margin:4px 0 0"><b>EQUIPE 3x3 (menu principal):</b> cada lado escolhe 3 lutadoras e luta com uma de cada vez. Quando uma cai, a próxima pula na tela e a luta continua na hora (sem tela nova); a vida de quem venceu não recupera e o tempo reinicia para a nova lutadora. Q / E (ou L3 / R3, ou os botões MIX do toque) trocam de lutadora no meio da luta, parada no chão, gastando meia barra. Acabaram as três de um lado, o outro vence. Por enquanto vale contra a CPU e contra amigos no mesmo aparelho.</p>
     <p style="margin:4px 0 0"><b>Só a Mix Athena — Ajudantes — botão P (teclado: P; 2 barras):</b> ↓↙←↓↙← + P = a Athena 2003 pula na frente e solta o Super Psycho Ball Attack · ↓↘→↓↘→ + P = a Athena XIV pula atrás e solta o Crystal Shoot · ←↙↓↘→ + P = uma Athena aleatória pula em cima da inimiga e faz o Shining Crystal Bit (enquanto ela ainda está no Crystal Bit, ↓↙← + P faz ela soltar o Crystal Shot do golpe dela, sem gastar barra — se a Athena sorteada tiver esse golpe) · →↘↓↙← + P = uma Athena aleatória pula por cima da inimiga e faz o Phoenix Fang Arrow · <b>(1 barra)</b> ↓↙← + P = um clone da Mix corre para trás dela e de dentro sai uma Athena que solta o Psycho Shoot · ↓↘→ + P = o clone corre até a frente da inimiga e de dentro sai uma Athena que faz o Psycho Sword</p>
     <div id="mvList">
     <div class="mv" data-char="kofm">
@@ -14126,7 +14126,7 @@ const Sel = {
 // f.tm = { r: [{ id, pal, life, red, power, dead }], i: lutadora em campo }. A lutadora em campo é o próprio Fighter
 // (a troca usa o mesmo mecanismo da Mix Athena); cai uma → entra a próxima com a vida que ela tinha; a que ficou em pé
 // recupera um pouco de vida. Acabaram as três de um lado → o outro lado vence a luta.
-const TM_RECOVER = 0.25, TM_TAG_COST = STOCK / 2, TM_TAG_CD = 150;
+const TM_TAG_COST = STOCK / 2, TM_TAG_CD = 150;
 const palOf = (f) => Math.max(0, f.ch.palNames.indexOf(f.atl && f.atl.pname));
 function tmSetup(g) {
   [[g.p1, 0], [g.p2, 1]].forEach(([f, t]) => {
@@ -14150,10 +14150,22 @@ function tmResolve(losers, winners) {
   const G = Game, adv = [], out = [];
   for (const f of losers) { const t = f.tm; t.r[t.i].dead = true; t.r[t.i].life = 0; const k = t.r.findIndex(m => !m.dead); (k >= 0 ? adv : out).push([f, k]); }
   if (out.length) { G.endRound(out.length === 2 ? -1 : out[0][0].team === 2 ? 0 : 1); return; }
-  for (const [f, k] of adv) tmSwitch(f, k);
-  for (const w of winners) if (w.life > 0) { w.life = Math.min(LIFE, w.life + Math.round(LIFE * TM_RECOVER)); w.redLife = w.life; }
-  G.tmMsg = adv.length === 2 ? 'PRÓXIMAS!' : 'PRÓXIMA!';
-  G.tmKeep = true; G.startRound(false); G.tmKeep = false;
+  // a luta continua na hora, sem tela de round nova: a próxima pula para dentro da tela e ninguém é reposicionado nem recupera vida
+  for (const [f, k] of adv) tmEnter(f, k);
+  G.projs = G.projs.filter(q => !adv.some(([f]) => q.owner === f)); G.helpers = (G.helpers || []).filter(h => !adv.some(([f]) => h.hOwner === f));
+  G.koVictim = null; G.slow = 0; G.superT = 0; G.timer = G.tlim || 99; G.timerT = 0; G.msg = ''; G.msgT = 0;
+  G.roundState = 'fight'; G.rsT = 0;
+}
+// a nova lutadora entra pulando de fora da tela, do lado dela, e cai perto da adversária
+function tmEnter(f, k) {
+  tmSwitch(f, k);
+  const o = f.opp, G = Game, d = f.team === 1 ? 1 : -1;
+  f.x = f.team === 1 ? G.camX - 30 : G.camX + W + 30; f.y = 0; f.facing = d;
+  const tx = Math.max(G.camX + 34, Math.min(G.camX + W - 34, (o ? o.x : f.x) - 120 * d));
+  f.change(50);
+  const g = f.ch.K.grav || 0.5, vy = -11, T = 2 * -vy / g;
+  f.vy = vy; f.vx = (tx - f.x) / T * f.facing; f.hop = 0; f.invul = 50;
+  const A = f.ch.A; f.setAnim(A.jumpF || A.jumpN, A.jumpN);
 }
 // troca por botão (Q = anterior, E = próxima): parada no chão, com a luta rolando e meia barra de especial
 function tmTagTry(f) {
@@ -14195,7 +14207,7 @@ const TeamPick = {
 };
 Scenes.team = function () {
   const T = TeamPick, ids = rosterList(), n = ids.length; T.t++;
-  menuBg('EQUIPE 3x3', 'Quando uma cai, a próxima entra · Q / E trocam de lutadora (meia barra)');
+  menuBg('EQUIPE 3x3', 'Quando uma cai, a próxima pula na luta · Q / E trocam (meia barra)');
   if (T.ph === 'opp') {
     T.oi = navMenu(3, T.oi);
     const go = (i) => { Audio_.play(6, 6); if (i === 2) { Game.scene = 'menu'; return; } T.vs2 = i === 1; T.P = (T.vs2 ? [0, 1] : [0]).map(() => ({ idx: 0, pal: 0, picks: [] })); T.ph = 'pick'; T.who = 0; };
