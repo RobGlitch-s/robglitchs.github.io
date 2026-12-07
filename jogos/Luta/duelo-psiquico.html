@@ -107,6 +107,7 @@
     <p style="opacity:.8;margin:6px 0 0">Online: cada jogador usa o próprio teclado (qualquer um dos dois esquemas) ou controle; ENTER pergunta se quer sair da sala. Co-op: as duas jogadoras enfrentam juntas uma CPU mais resistente.</p>
     <p style="opacity:.8;margin:6px 0 0">Controles de Xbox, PlayStation (PS3/PS4/PS5, PS2 com adaptador) e genéricos funcionam: □/X = A, ✕/A = B, △/Y = C, ○/B = D, L1/LB = A+B, R1/RB = C+D, START = pausa. Para controles genéricos, configure os botões em OPÇÕES. Comandos considerando a lutadora virada para a direita.</p>
     <p style="margin:8px 0 0"><b>Todas as personagens — Assistentes (meia barra):</b> A+C = Kensou aparece na frente e solta o Super Psycho Ball · B+D = Kula aparece atrás e avança com o Diamond Edge (funciona até apanhando, defendendo ou caída)</p>
+    <p style="margin:4px 0 0"><b>EQUIPE 3x3 (menu principal):</b> cada lado escolhe 3 lutadoras e luta com uma de cada vez. Quando uma cai, a próxima entra (a que ficou em pé recupera um pouco de vida e o tempo reinicia). Q / E (ou L3 / R3, ou os botões MIX do toque) trocam de lutadora no meio da luta, parada no chão, gastando meia barra. Acabaram as três de um lado, o outro vence. Por enquanto vale contra a CPU e contra amigos no mesmo aparelho.</p>
     <p style="margin:4px 0 0"><b>Só a Mix Athena — Ajudantes — botão P (teclado: P; 2 barras):</b> ↓↙←↓↙← + P = a Athena 2003 pula na frente e solta o Super Psycho Ball Attack · ↓↘→↓↘→ + P = a Athena XIV pula atrás e solta o Crystal Shoot · ←↙↓↘→ + P = uma Athena aleatória pula em cima da inimiga e faz o Shining Crystal Bit (enquanto ela ainda está no Crystal Bit, ↓↙← + P faz ela soltar o Crystal Shot do golpe dela, sem gastar barra — se a Athena sorteada tiver esse golpe) · →↘↓↙← + P = uma Athena aleatória pula por cima da inimiga e faz o Phoenix Fang Arrow · <b>(1 barra)</b> ↓↙← + P = um clone da Mix corre para trás dela e de dentro sai uma Athena que solta o Psycho Shoot · ↓↘→ + P = o clone corre até a frente da inimiga e de dentro sai uma Athena que faz o Psycho Sword</p>
     <div id="mvList">
     <div class="mv" data-char="kofm">
@@ -9784,7 +9785,7 @@ class Fighter {
     // situação atual (charge, defesa, pulo): a nova personagem continua no mesmo ponto
     const was = { st: this.state, charge: !!(this.def && this.def.charge), y: this.y, vx: this.vx, vy: this.vy, stun: this.stun, time: this.time, chgT: this.chgT || 0, hop: this.hop, superJ: this.superJ };
     const keep = {};
-    for (const k of ['side', 'team', 'slot', 'ai', 'tgt', 'ctl', 'power', 'life', 'redLife', 'dead', 'x', 'facing', 'hist', 'buf', 'lastPress', 'inp', 'dir', 'mix', 'pure', 'assistT', 'mixPal', 'mixT', 'defMul', 'combo', 'comboDmg']) keep[k] = this[k];
+    for (const k of ['side', 'team', 'slot', 'ai', 'tgt', 'ctl', 'power', 'life', 'redLife', 'dead', 'x', 'facing', 'hist', 'buf', 'lastPress', 'inp', 'dir', 'mix', 'pure', 'assistT', 'mixPal', 'mixT', 'defMul', 'combo', 'comboDmg', 'tm', 'tmCd']) keep[k] = this[k];
     Game.explods = Game.explods.filter(e => e.owner !== this && e.bind !== this);   // efeitos presos na personagem anterior
     for (const k of Object.keys(this)) delete this[k];   // estados próprios da personagem anterior (cristais, contadores...) somem
     Object.assign(this, keep);
@@ -10169,6 +10170,8 @@ const Game = {
       this.p2.defMul = 0.55;   // a CPU aguenta mais quando enfrenta duas
     }
     for (const f of this.F) f.power = 0;
+    this.tm = this.tmPlan && !this.lineup && !this.net && this.p1 && this.p2 && !this.p3 ? this.tmPlan : null;   // modo EQUIPE 3x3
+    if (this.tm) tmSetup(this);
     this.wins = [0, 0]; this.round = 1; this.scene = 'fight';
     if (this.diff >= DIFFS.length) this.diff = 1;
     this.ai = this.p2.ai || cpuFor(this.p2, this.diff);
@@ -10180,7 +10183,7 @@ const Game = {
     this.startRound(true);
   },
   startRound(intro) {
-    for (const f of this.F) { const pw = f.power || 0; f.reset(); f.power = this.mode === 'train' ? f.pmax : pw; }
+    for (const f of this.F) { const pw = f.power || 0, lf = f.life, rl = f.redLife; f.reset(); f.power = this.mode === 'train' ? f.pmax : pw; if (this.tmKeep && f.tm) { f.life = lf; f.redLife = rl; } }
     this.projs = []; this.explods = []; this.helpers = []; this.clones = []; this.cine = false; this.cineBlack = false; this.grayT = 0; this.camLock = false; this.timer = this.tlim || 99; this.timerT = 0; this.slow = 0; this.superT = 0;
     this.camX = (STAGE_W - W) / 2;
     this.koVictim = null;
@@ -10231,6 +10234,7 @@ const Game = {
       return;
     }
     if (this.slow > 0) { this.slow--; if (this.slow % 2) return; }
+    for (const f of F) if (f.tm && !f.mix) tmTagTry(f);   // EQUIPE 3x3: Q / E trocam de lutadora
     for (const f of F) f.tx0 = f.x;
     for (const f of F) {
       if (f.pause > 0) { f.pause--; if (f.shakeT > 0) f.shakeT--; continue; }
@@ -10533,7 +10537,7 @@ const Game = {
       }
       if (this.rsT > 120 || F.every(f => f.state === 0)) { F.forEach(f => f.state !== 0 && f.change(0)); this.roundState = this.mode === 'train' ? 'fight' : 'ready'; this.rsT = 0; }
     } else if (rs === 'ready') {
-      if (this.rsT === 1) this.say(this.round === 3 ? 'ROUND FINAL' : 'ROUND ' + this.round, 70);
+      if (this.rsT === 1) this.say(this.tm ? (this.tmMsg || 'EQUIPE 3x3') : this.round === 3 ? 'ROUND FINAL' : 'ROUND ' + this.round, 70);
       if (this.rsT === 75) this.say('LUTEM!', 40);
       if (this.rsT >= 80) { this.roundState = 'fight'; this.rsT = 0; }
     } else if (rs === 'fight') {
@@ -10552,10 +10556,13 @@ const Game = {
       if (this.rsT === 1) this.say('K.O.', 100);
       const loser = this.koVictim, win = this.koBy;
       if ((this.rsT > 100 && loser.state === 5110 && (win.ctrl || win.mt !== 'A' || win.dead)) || this.rsT > 600) {   // segurança: nunca trava no K.O.
-        this.endRound(loser.team === 2 ? 0 : 1);
+        if (loser.tm) tmResolve([loser], this.F.filter(o => o.team !== loser.team && o.life > 0)); else this.endRound(loser.team === 2 ? 0 : 1);
       }
     } else if (rs === 'timeup') {
-      if (this.rsT === 60) {
+      if (this.rsT === 60 && this.tm) {   // equipe: quem tem menos vida perde a lutadora; empate: as duas caem
+        const a = this.p1, b = this.p2, lo = a.life < b.life ? [a] : b.life < a.life ? [b] : [a, b];
+        tmResolve(lo, [a, b].filter(o => !lo.includes(o)));
+      } else if (this.rsT === 60) {
         const avg = (t) => { const L = F.filter(f => f.team === t); return L.reduce((s, f) => s + f.life, 0) / L.length; }, la = avg(1), lb = avg(2);
         if (Math.round(la) === Math.round(lb)) this.endRound(-1);
         else this.endRound(la > lb ? 0 : 1);
@@ -10608,7 +10615,9 @@ const Game = {
     this.introSeq = null; this.introCur = null; this.roundState = this.mode === 'train' ? 'fight' : 'ready'; this.rsT = 0;
   },
   endRound(w) {
-    this.winner = w; if (w >= 0) this.wins[w]++; else { this.wins[0]++; this.wins[1]++; }
+    this.winner = w;
+    if (this.tm) { if (w >= 0) this.wins[w] = 2; else this.wins = [2, 2]; }   // equipe: a luta toda vale uma vitória
+    else if (w >= 0) this.wins[w]++; else { this.wins[0]++; this.wins[1]++; }
     this.roundState = 'win'; this.rsT = 0;
   },
   say(t, d) { this.msg = t; this.msgT = d; },
@@ -12298,11 +12307,12 @@ function drawHUD() {
     else T.forEach((f, k) => txt(left ? nameOf(f) + ' ' + fname(f) : fname(f) + ' ' + nameOf(f), left ? 12 : 415, y0 + k * 10, cols[k], 8, left ? 'left' : 'right'));
   };
   team(T1, true); team(T2, false);
+  if (g.tm) tmHud(g);
   // tempo
   ctx.fillStyle = '#1a0f22'; ctx.fillRect(196, 6, 35, 22);
   txt(g.mode === 'train' ? '--' : !g.tlim ? '∞' : String(g.timer).padStart(2, '0'), 213, 9, g.tlim && g.timer <= 10 ? '#ff6060' : '#fff', 16, 'center');
   // vitórias
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < (g.tm ? 0 : 2); i++) {
     ctx.fillStyle = g.wins[0] > i ? '#ffd23f' : '#3a2a40'; ctx.fillRect(180 - i * 9, 25, 6, 6);
     ctx.fillStyle = g.wins[1] > i ? '#ffd23f' : '#3a2a40'; ctx.fillRect(241 + i * 9, 25, 6, 6);
   }
@@ -13021,6 +13031,7 @@ const rosterList = () => ROSTER.filter(id => CHARS[id] && CHARS[id].pack);
 const MODES = [
   ['arcade', 'ARCADE  ►', 'Enfrente todas as Athenas até a Mix Athena, sozinha ou em dupla.'],
   ['versus', 'VERSUS  ►', 'Contra a CPU, contra amigos ou times livres com até 4 jogadores.'],
+  ['team', 'EQUIPE 3x3  ►', 'Monte um time de 3 como no KOF: quando uma cai, a próxima entra (Q / E trocam).'],
   ['online', 'ONLINE', 'Jogue pela internet com um código de sala (até 4 jogadores).'],
   ['train', 'TREINO', 'Pratique golpes e combos à vontade.'],
   ['moves', 'LISTA DE GOLPES', 'Os comandos de todas as Athenas.'],
@@ -13256,7 +13267,7 @@ const Demo = {
     this.saved = { diff: Game.diff, mode: Game.mode, stage: Game.stage, setup: Game.setup, lineup: Game.lineup, c: [Game.char1, Game.char2, Game.pal1, Game.pal2] };
     let a = Math.random() < 0.15 ? MIX_ID : r(), b = Math.random() < 0.15 ? MIX_ID : r();
     if (a === b && a !== MIX_ID) b = ids[(ids.indexOf(a) + 1 + Math.floor(Math.random() * (ids.length - 1))) % ids.length];
-    Game.demo = true; Game.demoT = 0; Game.mode = 'cpu'; Game.setup = null; Game.lineup = null; Game.diff = 2;
+    Game.tmPlan = null; Game.demo = true; Game.demoT = 0; Game.mode = 'cpu'; Game.setup = null; Game.lineup = null; Game.diff = 2;
     Game.char1 = a; Game.char2 = b; Game.pal1 = Math.floor(Math.random() * 5); Game.pal2 = (Game.pal1 + 1 + Math.floor(Math.random() * 3)) % 5;
     Game.stage = 'random'; Game.startMatch();
     Game.p1.ctl = null; Game.p1.ai = new AI(Game.p1);   // as duas lutadoras na CPU
@@ -13299,6 +13310,7 @@ const Scenes = {
     if (ok()) { Game.scene = 'menu'; Audio_.play(6, 6); }
   },
   menu() {
+    Game.tmPlan = null; Game.tm = null;
     if (Arcade.on) Arcade.quit();
     Game.room = false;
     if (back()) { Game.scene = 'title'; Game.idleT = 0; Audio_.play(6, 6, null, 0.4); return; }   // K / ESC: volta para a tela inicial
@@ -13311,6 +13323,7 @@ const Scenes = {
       if (m[0] === 'credits') { Game.scene = 'credits'; Game.credY = 0; return; }
       if (m[0] === 'arcade') { Game.subList = 'arcade'; Game.subFrom = 'menu'; Game.subIdx = 0; Game.scene = 'submodes'; return; }
       if (m[0] === 'versus') { Game.scene = 'versus'; Game.vsIdx = Game.vsIdx || 0; return; }
+      if (m[0] === 'team') { TeamPick.start(); return; }
       Game.setup = null;
       if (m[0] === 'online') { Net.msg = ''; Game.scene = 'online'; lobShow(); return; }
       Game.mode = m[0]; Game.scene = 'select'; Sel.reset();
@@ -14107,6 +14120,132 @@ const Sel = {
     if (Game.mode !== 'coop' && Game.pal1 % MIX_PURE === Game.pal2 % MIX_PURE) Game.pal2 = (Game.pal2 % MIX_PURE + 1) % palCount(Game.char2) + (Game.pal2 >= MIX_PURE ? MIX_PURE : 0);
     StageSel.open();
   }
+};
+
+// ---------------- EQUIPE 3x3 (estilo KOF): três lutadoras por lado, uma de cada vez ----------------
+// f.tm = { r: [{ id, pal, life, red, power, dead }], i: lutadora em campo }. A lutadora em campo é o próprio Fighter
+// (a troca usa o mesmo mecanismo da Mix Athena); cai uma → entra a próxima com a vida que ela tinha; a que ficou em pé
+// recupera um pouco de vida. Acabaram as três de um lado → o outro lado vence a luta.
+const TM_RECOVER = 0.25, TM_TAG_COST = STOCK / 2, TM_TAG_CD = 150;
+const palOf = (f) => Math.max(0, f.ch.palNames.indexOf(f.atl && f.atl.pname));
+function tmSetup(g) {
+  [[g.p1, 0], [g.p2, 1]].forEach(([f, t]) => {
+    const L = g.tm.r[t];
+    f.tm = { r: L.map(m => ({ id: m.id, pal: m.pal, life: LIFE, red: LIFE, power: 0, dead: false })), i: 0 }; f.tmCd = 0;
+    f.tm.r[0].pal = palOf(f); f.mixPal = f.tm.r[0].pal;
+  });
+  g.tmMsg = 'EQUIPE 3x3';
+}
+function tmSwitch(f, k) {
+  const t = f.tm, cur = t.r[t.i], nx = t.r[k], o = f.opp;
+  cur.life = f.life; cur.red = f.redLife; cur.power = f.power;   // guarda o estado de quem sai
+  const np = Math.max(1, palCount(nx.id));
+  if (o && o.ch.id === nx.id && palOf(o) === nx.pal % np) nx.pal = (nx.pal + 1) % np;   // nunca a mesma cor do adversário
+  f.mixPal = nx.pal; t.i = k;
+  f.swapChar(0, nx.id);
+  f.life = nx.life; f.redLife = nx.red; f.power = nx.power; f.dead = false; f.tmCd = TM_TAG_CD;
+}
+// caiu a lutadora em campo (K.O. ou tempo): marca, e entra a próxima ou o time acaba
+function tmResolve(losers, winners) {
+  const G = Game, adv = [], out = [];
+  for (const f of losers) { const t = f.tm; t.r[t.i].dead = true; t.r[t.i].life = 0; const k = t.r.findIndex(m => !m.dead); (k >= 0 ? adv : out).push([f, k]); }
+  if (out.length) { G.endRound(out.length === 2 ? -1 : out[0][0].team === 2 ? 0 : 1); return; }
+  for (const [f, k] of adv) tmSwitch(f, k);
+  for (const w of winners) if (w.life > 0) { w.life = Math.min(LIFE, w.life + Math.round(LIFE * TM_RECOVER)); w.redLife = w.life; }
+  G.tmMsg = adv.length === 2 ? 'PRÓXIMAS!' : 'PRÓXIMA!';
+  G.tmKeep = true; G.startRound(false); G.tmKeep = false;
+}
+// troca por botão (Q = anterior, E = próxima): parada no chão, com a luta rolando e meia barra de especial
+function tmTagTry(f) {
+  const t = f.tm; if (!t) return;
+  if (f.tmCd > 0) f.tmCd--;
+  if (Game.roundState !== 'fight' || Game.superT > 0 || f.pause !== 0 || f.holding || f.life <= 0 || f.tmCd > 0) return;
+  const ed = f.inp.edge || {};
+  let dir = ed.mixN ? 1 : ed.mixP ? -1 : 0;
+  if (!dir && !f.ctl && f.life < LIFE * 0.3 && f.power >= TM_TAG_COST && Math.random() < 0.004) dir = 1;   // a CPU troca de vez em quando quando está mal
+  if (!dir || f.power < TM_TAG_COST) return;
+  if (!(f.ctrl && f.type !== 'A' && f.y >= 0 && [0, 10, 11, 12, 20, 21].includes(f.state))) return;
+  const n = t.r.length; let k = -1;
+  for (let j = 1; j < n; j++) { const q = (t.i + dir * j + n * 3) % n; if (!t.r[q].dead) { k = q; break; } }
+  if (k < 0) return;
+  f.power -= TM_TAG_COST; tmSwitch(f, k);
+}
+const tmThumb = (id, pal, x, y, sc, al) => {
+  const T = MixPick.thumbs(id, pal); if (!T) return;
+  const fr = CHARS[id].pack.anims[0][1].find(q => T[q[0]]); if (fr) MixPick.drawThumb(T, fr, x, y, 1, al, sc);
+};
+function tmHud(g) {
+  [[g.p1, 12, 1], [g.p2, 415, -1]].forEach(([f, x0, d]) => {
+    const t = f.tm; if (!t) return;
+    t.r.forEach((m, k) => {
+      const x = x0 + d * (9 + k * 19), y = 63, act = k === t.i;
+      ctx.fillStyle = act ? '#ffd23f' : '#1a0f22'; ctx.fillRect(x - 9, y - 18, 18, 20);
+      ctx.fillStyle = '#2a1a38'; ctx.fillRect(x - 8, y - 17, 16, 18);
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 8, y - 17, 16, 18); ctx.clip();
+      tmThumb(m.id, m.pal, x, y - 1, 0.17, m.dead ? 0.3 : 1);
+      if (m.dead) { ctx.strokeStyle = '#ff4a4a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 7, y - 16); ctx.lineTo(x + 7, y); ctx.moveTo(x + 7, y - 16); ctx.lineTo(x - 7, y); ctx.stroke(); }
+      ctx.restore();
+    });
+  });
+}
+// escolha das três de cada lado: contra a CPU ou contra amigos (mesmo aparelho)
+const TeamPick = {
+  ph: 'opp', oi: 0, who: 0, P: [], vs2: false, t: 0,
+  start() { this.ph = 'opp'; this.oi = 0; this.who = 0; this.P = []; this.t = 0; Game.scene = 'team'; Audio_.play(6, 6); },
+};
+Scenes.team = function () {
+  const T = TeamPick, ids = rosterList(), n = ids.length; T.t++;
+  menuBg('EQUIPE 3x3', 'Quando uma cai, a próxima entra · Q / E trocam de lutadora (meia barra)');
+  if (T.ph === 'opp') {
+    T.oi = navMenu(3, T.oi);
+    const go = (i) => { Audio_.play(6, 6); if (i === 2) { Game.scene = 'menu'; return; } T.vs2 = i === 1; T.P = (T.vs2 ? [0, 1] : [0]).map(() => ({ idx: 0, pal: 0, picks: [] })); T.ph = 'pick'; T.who = 0; };
+    ['CONTRA A CPU', 'CONTRA AMIGOS (2P)', 'VOLTAR'].forEach((l, i) => menuItem(l, W / 2, 80 + i * 24, T.oi === i, () => { T.oi = i; go(i); }, 11));
+    txt('↑↓ escolher   J/ENTER confirmar   K voltar', W / 2, 222, '#7d6f95', 8, 'center', '');
+    if (back()) Game.scene = 'menu'; else if (ok()) go(T.oi);
+    return;
+  }
+  const p = T.P[T.who], C = T.vs2 && T.who === 1 ? M2 : null, e = (k) => C ? C.edge[k] : (M1.edge[k] || M2.edge[k]);
+  const taken = (id) => p.picks.some(q => q.id === id);
+  if (e('left')) { p.idx = (p.idx + n - 1) % n; Audio_.play(6, 6, null, 0.4); }
+  if (e('right')) { p.idx = (p.idx + 1) % n; Audio_.play(6, 6, null, 0.4); }
+  const id = ids[p.idx], np = Math.max(1, palCount(id));
+  if (e('up')) { p.pal = (p.pal + np - 1) % np; Audio_.play(6, 6, null, 0.4); }
+  if (e('down')) { p.pal = (p.pal + 1) % np; Audio_.play(6, 6, null, 0.4); }
+  const finish = () => {
+    const real = rosterList(), rnd = () => { const b = [...real], r = []; while (r.length < 3 && b.length) { const q = b.splice(Math.floor(Math.random() * b.length), 1)[0]; r.push({ id: q, pal: Math.floor(Math.random() * palCount(q)) }); } return r; };
+    const A = T.P[0].picks.map(q => ({ id: q.id, pal: q.pal })), B = T.vs2 ? T.P[1].picks.map(q => ({ id: q.id, pal: q.pal })) : rnd();
+    Game.tmPlan = { r: [A, B] }; Game.setup = null; Game.lineup = null; Game.mode = T.vs2 ? 'vs2' : 'cpu';
+    Game.char1 = A[0].id; Game.pal1 = A[0].pal; Game.char2 = B[0].id; Game.pal2 = B[0].pal;
+    if (Game.char1 === Game.char2 && Game.pal1 % palCount(Game.char1) === Game.pal2 % palCount(Game.char2)) Game.pal2 = (Game.pal2 + 1) % palCount(Game.char2);
+    StageSel.open();
+  };
+  const confirm = () => {
+    if (taken(id)) { Audio_.play(6, 6, null, 0.3); return; }
+    p.picks.push({ id, pal: p.pal % np }); Audio_.play(6, 6);
+    if (p.picks.length >= 3) { if (T.vs2 && T.who === 0) { T.who = 1; } else finish(); }
+  };
+  const undo = () => { if (p.picks.length) { p.picks.pop(); Audio_.play(6, 6, null, 0.4); } else if (T.who === 1) { T.who = 0; T.P[0].picks.pop(); } else T.ph = 'opp'; };
+  // fila de lutadoras
+  const sx = (W - n * 30) / 2 + 15;
+  ids.forEach((q, i) => {
+    const x = sx + i * 30, y = 92, cur = i === p.idx;
+    ctx.fillStyle = cur ? '#ffd23f' : '#1a0f22'; ctx.fillRect(x - 14, y - 34, 28, 38); ctx.fillStyle = taken(q) ? '#1b1228' : '#2a1a38'; ctx.fillRect(x - 13, y - 33, 26, 36);
+    ctx.save(); ctx.beginPath(); ctx.rect(x - 13, y - 33, 26, 36); ctx.clip(); tmThumb(q, cur ? p.pal % palCount(q) : 0, x, y, 0.3, taken(q) ? 0.3 : 1); ctx.restore();
+    clicks.push({ x: x - 14, y: y - 34, w: 28, h: 38, fn: () => { if (p.idx === i) confirm(); else p.idx = i; } });
+  });
+  txt((T.vs2 ? 'JOGADOR ' + (T.who + 1) : 'SEU TIME') + ' — ' + (CHARS[id].short || CHARS[id].name || id).toUpperCase(), W / 2, 106, '#ffd6f0', 10, 'center', '#5a0a3a');
+  txt('COR ' + (p.pal % np + 1) + ' / ' + np + (taken(id) ? '   (JÁ ESCOLHIDA)' : ''), W / 2, 120, taken(id) ? '#ff8080' : '#c9b6e6', 8, 'center', '');
+  // os três espaços do time
+  for (let k = 0; k < 3; k++) {
+    const x = W / 2 + (k - 1) * 70, y = 190, q = p.picks[k], cur = k === p.picks.length;
+    ctx.fillStyle = cur ? '#ffd23f' : '#5a3a70'; ctx.fillRect(x - 28, y - 56, 56, 64); ctx.fillStyle = '#1a0f22'; ctx.fillRect(x - 27, y - 55, 54, 62);
+    ctx.save(); ctx.beginPath(); ctx.rect(x - 27, y - 55, 54, 62); ctx.clip();
+    if (q) tmThumb(q.id, q.pal, x, y + 2, 0.5, 1); else if (cur) tmThumb(id, p.pal % np, x, y + 2, 0.5, 0.45);
+    ctx.restore();
+    txt(String(k + 1), x, y + 10, q ? '#ffd23f' : '#7d6f95', 8, 'center', '');
+  }
+  txt('◄ ► lutadora   ▲ ▼ cor   J escolher   K desfazer', W / 2, 222, '#7d6f95', 8, 'center', '');
+  if (back()) undo(); else if ((C ? C.edge.a || C.edge.start : ok()) && okFresh()) confirm();
 };
 
 // ---------------- escolha do cenário ----------------
