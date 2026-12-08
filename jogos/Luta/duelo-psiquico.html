@@ -14193,16 +14193,19 @@ const tmThumb = (id, pal, x, y, sc, al) => {
   const fr = CHARS[id].pack.anims[0][1].find(q => T[q[0]]); if (fr) MixPick.drawThumb(T, fr, x, y, 1, al, sc);
 };
 function tmHud(g) {
-  [[g.p1, 12, 1], [g.p2, 415, -1]].forEach(([f, x0, d]) => {
+  // uma linha por lutadora do time: ícone, nome e a barra de vida dela (a que está em campo mostra a vida ao vivo)
+  [[g.p1, true], [g.p2, false]].forEach(([f, left]) => {
     const t = f.tm; if (!t) return;
     t.r.forEach((m, k) => {
-      const x = x0 + d * (9 + k * 19), y = 63, act = k === t.i;
-      ctx.fillStyle = act ? '#ffd23f' : '#1a0f22'; ctx.fillRect(x - 9, y - 18, 18, 20);
-      ctx.fillStyle = '#2a1a38'; ctx.fillRect(x - 8, y - 17, 16, 18);
-      ctx.save(); ctx.beginPath(); ctx.rect(x - 8, y - 17, 16, 18); ctx.clip();
-      tmThumb(m.id, m.pal, x, y - 1, 0.17, m.dead ? 0.3 : 1);
-      if (m.dead) { ctx.strokeStyle = '#ff4a4a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 7, y - 16); ctx.lineTo(x + 7, y); ctx.moveTo(x + 7, y - 16); ctx.lineTo(x - 7, y); ctx.stroke(); }
-      ctx.restore();
+      const act = k === t.i, y = 46 + k * 11, life = m.dead ? 0 : act ? f.life : m.life, red = m.dead ? 0 : act ? f.redLife : m.red;
+      const ix = left ? 12 : 401, nx = left ? 30 : 397;
+      ctx.fillStyle = act ? '#ffd23f' : '#1a0f22'; ctx.fillRect(ix - 1, y - 1, 16, 11); ctx.fillStyle = '#2a1a38'; ctx.fillRect(ix, y, 14, 9);
+      ctx.save(); ctx.beginPath(); ctx.rect(ix, y, 14, 9); ctx.clip(); tmThumb(m.id, m.pal, ix + 7, y + 9, 0.1, m.dead ? 0.3 : 1); ctx.restore();
+      const nm = (CHARS[m.id].short || m.id).replace('ATHENA ', 'A. ');
+      txt(nm, nx, y + 1, m.dead ? '#7d6f95' : act ? '#ffffff' : '#c9b6e6', 8, left ? 'left' : 'right');
+      const bw = 84, bx = left ? 104 : 237;
+      drawBar(bx, y + 1, bw, 6, life / LIFE, red / LIFE, !left, m.dead ? '#5a3a70' : act ? (life < 250 ? '#ff5a3a' : '#ffd23f') : '#d9b24a');
+      if (m.dead) { ctx.strokeStyle = '#ff4a4a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx, y + 4); ctx.lineTo(bx + bw, y + 4); ctx.stroke(); }
     });
   });
 }
