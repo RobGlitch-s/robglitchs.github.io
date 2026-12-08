@@ -9858,6 +9858,7 @@ class Fighter {
   takeRaw(dmg, att) {
     dmg = Math.max(1, Math.round(dmg * (this.defMul || 1) * mixAtk(att)));
     this.life = Math.max(0, this.life - dmg); this.combo++; this.comboDmg = (this.combo === 1 ? 0 : this.comboDmg) + dmg;
+    if (Game.pts) { this.life = LIFE; ptsAdd(att, 'N', this.combo, dmg); }
     att.comboShow = { n: this.combo, t: 100, dmg: this.comboDmg };
     if (this.life <= 0) Game.onKO(this);
   }
@@ -10050,7 +10051,7 @@ function swordHold(f) {
 const Game = {
   frame: 0, p1: null, p2: null, p3: null, p4: null, F: [], projs: [], explods: [], camX: 0, shake: 0, slow: 0, superT: 0, superBy: null,
   showBoxes: false, scene: 'title', mode: 'cpu', diff: 1, dummy: 0, menuIdx: 0, pauseIdx: 0, paused: false,
-  wins: [0, 0], round: 1, roundState: 'intro', rsT: 0, timer: 60, timerT: 0, stage: (() => { try { return localStorage.getItem('dpStage') || 'temple'; } catch (e) { return 'temple'; } })(), tlim: (() => { try { const v = +localStorage.getItem('dpTime'); return [60, 99, 0].includes(v) && localStorage.getItem('dpTime') !== null ? v : 60; } catch (e) { return 60; } })(), msg: '', msgT: 0, superName: '',
+  wins: [0, 0], round: 1, roundState: 'intro', rsT: 0, timer: 60, timerT: 0, stage: (() => { try { return localStorage.getItem('dpStage') || 'temple'; } catch (e) { return 'temple'; } })(), tlim: (() => { try { const v = +localStorage.getItem('dpTime'); return [60, 99, 0].includes(v) && localStorage.getItem('dpTime') !== null ? v : 60; } catch (e) { return 60; } })(), msg: '', msgT: 0, superName: '', pts: false, score: [0, 0], ptsOpt: (() => { try { return localStorage.getItem('dpPts') === '1'; } catch (e) { return false; } })(),
   pal1: 0, pal2: 1, char1: 'kofm', char2: 'kofm', selReady: [false, false], koBy: null, stars: [], actor: null,
 
   // explods: animações de efeito. O personagem dono vem de o.ch, da paleta, do bind ou de quem está agindo agora.
@@ -10127,6 +10128,7 @@ const Game = {
   },
 
   // ---------- início de luta ----------
+  tl() { return this.mode === 'train' ? 0 : this.tlim || (this.pts ? 99 : 0); },   // modo pontos nunca tem tempo infinito
   startMatch() {
     if (typeof VFX !== "undefined") VFX.reset();
     const net = this.net;
@@ -10176,6 +10178,7 @@ const Game = {
     }
     for (const f of this.F) f.power = 0;
     this.tm = this.tmPlan && !this.lineup && !this.net && this.p1 && this.p2 && !this.p3 ? this.tmPlan : null;   // modo EQUIPE 3x3
+    this.pts = !!this.ptsOpt && !this.tm && !this.demo; this.score = [0, 0];   // MODO PONTOS: vida infinita, vence quem somar mais (não vale na Equipe 3x3)
     if (this.tm) tmSetup(this);
     this.wins = [0, 0]; this.round = 1; this.scene = 'fight';
     if (this.diff >= DIFFS.length) this.diff = 1;
@@ -10188,6 +10191,7 @@ const Game = {
     this.startRound(true);
   },
   startRound(intro) {
+    this.score = [0, 0];
     for (const f of this.F) { const pw = f.power || 0, lf = f.life, rl = f.redLife; f.reset(); f.power = this.mode === 'train' ? f.pmax : pw; if (this.tmKeep && f.tm) { f.life = lf; f.redLife = rl; } }
     this.projs = []; this.explods = []; this.helpers = []; this.clones = []; this.cine = false; this.cineBlack = false; this.grayT = 0; this.camLock = false; this.timer = this.tlim || 99; this.timerT = 0; this.slow = 0; this.superT = 0;
     this.camX = (STAGE_W - W) / 2;
@@ -10450,7 +10454,7 @@ const Game = {
     if (proj && !proj.pierce) { proj.alive = false; if (proj.hitAnim) this.addExplod({ anim: proj.hitAnim, x: proj.x, y: proj.y, facing: proj.facing, pal: proj.pal, ch: proj.ch }); }
     if (d.canGuard(hd)) {
       const chip = hd.kind === 'N' ? 0 : Math.max(1, Math.round(hd.dmg * (proj && proj.reflected ? 1 : (a.ch.dmgScale || 1)) * (d.defMul || 1) * mixM / 7));
-      d.life = Math.max(0, d.life - chip);
+      d.life = Math.max(0, d.life - chip); if (this.pts) d.life = LIFE;
       d.facing = -dirW;
       const cr = [1, 2, 3].includes(d.dir) || d.cpuGuard === 2;
       d.change(cr ? 151 : 150); d.stun = [11, 14, 17][lvl];
@@ -10471,6 +10475,7 @@ const Game = {
     const wasFall = d.state === 5030;
     d.life = Math.max(0, d.life - dmg);
     d.combo++; d.comboDmg = (d.combo === 1 ? 0 : d.comboDmg) + dmg;
+    if (this.pts) { d.life = LIFE; ptsAdd(a, hd.kind === 'H' || (a.def && a.def.super) ? 'H' : hd.kind, d.combo, dmg); }
     a.comboShow = { n: d.combo, t: 100, dmg: d.comboDmg };
     d.facing = -dirW; d.lastAtt = a;
     const ko = d.life <= 0;
@@ -10554,7 +10559,7 @@ const Game = {
         return;
       }
       if (this.tm) for (const f of F) if (f.tmKO != null && ++f.tmKO >= 30 && (f.state === 5110 || f.tmKO > 80)) { tmResolve([f], F.filter(o => o.team !== f.team && o.life > 0)); break; }   // a que caiu sai e a próxima pula
-      if (this.tlim && ++this.timerT >= 60) { this.timerT = 0; this.timer--; }   // tempo infinito (tlim 0): o relógio não anda
+      if (this.tl() && ++this.timerT >= 60) { this.timerT = 0; this.timer--; }   // tempo infinito (tlim 0): o relógio não anda
       if (this.timer <= 0) {
         this.timer = 0; this.roundState = 'timeup'; this.rsT = 0; this.say('TEMPO ESGOTADO', 90);
       }
@@ -10568,6 +10573,8 @@ const Game = {
       if (this.rsT === 60 && this.tm) {   // equipe: quem tem menos vida perde a lutadora; empate: as duas caem
         const a = this.p1, b = this.p2, lo = a.life < b.life ? [a] : b.life < a.life ? [b] : [a, b];
         tmResolve(lo, [a, b].filter(o => !lo.includes(o)));
+      } else if (this.rsT === 60 && this.pts) {
+        const sc = ptsScore(this); this.endRound(sc[0] === sc[1] ? -1 : sc[0] > sc[1] ? 0 : 1);
       } else if (this.rsT === 60) {
         const avg = (t) => { const L = F.filter(f => f.team === t); return L.reduce((s, f) => s + f.life, 0) / L.length; }, la = avg(1), lb = avg(2);
         if (Math.round(la) === Math.round(lb)) this.endRound(-1);
@@ -12316,7 +12323,8 @@ function drawHUD() {
   if (g.tm) tmHud(g);
   // tempo
   ctx.fillStyle = '#1a0f22'; ctx.fillRect(196, 6, 35, 22);
-  txt(g.mode === 'train' ? '--' : !g.tlim ? '∞' : String(g.timer).padStart(2, '0'), 213, 9, g.tlim && g.timer <= 10 ? '#ff6060' : '#fff', 16, 'center');
+  txt(g.mode === 'train' ? '--' : !g.tl() ? '∞' : String(g.timer).padStart(2, '0'), 213, 9, g.tl() && g.timer <= 10 ? '#ff6060' : '#fff', 16, 'center');
+  if (g.pts) { const sc = ptsScore(g); txt('PONTOS ' + sc[0], 12, 47, '#ffd23f', 8, 'left'); txt('PONTOS ' + sc[1], 415, 47, '#ffd23f', 8, 'right'); }
   // vitórias
   for (let i = 0; i < (g.tm ? 0 : 2); i++) {
     ctx.fillStyle = g.wins[0] > i ? '#ffd23f' : '#3a2a40'; ctx.fillRect(180 - i * 9, 25, 6, 6);
@@ -12801,7 +12809,7 @@ const Net = {
       L = this.arcFight(L);
     } else this.arc = null;
     const st = Game.stage === 'random' || !Game.stage || (this.arc && this.arc.ladder[this.arc.stage] === MIX_ID) ? STAGES[Math.floor(Math.random() * STAGES.length)].id : Game.stage;
-    const go = { mid: this.mid + 1, seed: Math.floor(Math.random() * 2 ** 31), delay, diff: this.arc ? Arcade.DIFF[Math.min(this.arc.stage, Arcade.DIFF.length - 1)] : Game.diff, tlim: Game.tlim, stage: this.arc && this.arc.ladder[this.arc.stage] === MIX_ID && STAGES.some(x => x.id === 'crystal') ? 'crystal' : st, lineup: L, cfg: this.cfg, seats: this.seats.slice(), arc: this.arc ? JSON.parse(JSON.stringify(this.arc)) : null };
+    const go = { mid: this.mid + 1, seed: Math.floor(Math.random() * 2 ** 31), delay, diff: this.arc ? Arcade.DIFF[Math.min(this.arc.stage, Arcade.DIFF.length - 1)] : Game.diff, tlim: Game.tlim, pts: !!Game.ptsOpt, stage: this.arc && this.arc.ladder[this.arc.stage] === MIX_ID && STAGES.some(x => x.id === 'crystal') ? 'crystal' : st, lineup: L, cfg: this.cfg, seats: this.seats.slice(), arc: this.arc ? JSON.parse(JSON.stringify(this.arc)) : null };
     this.set({ go });
     this.begin(go);
   },
@@ -12814,7 +12822,7 @@ const Net = {
     this.conf = [0, 1, 2, 3].map(() => go.delay - 1); this.remConf = go.delay - 1; this.recvMax = [0, 1, 2, 3].map(() => go.delay - 1); this.remLead = 0; this.snaps = new Map(); this.pendingEnd = false; this.ticks = 0;
     this.remoteAck = -1; this.stallT = 0; this.goneT = 0; this.desync = false; this.ckLocal = {}; this.leaveAsk = false; this.rollbacks = 0;
     this.phase = 'fight';
-    Game.diff = go.diff; Game.mode = 'vs2'; Game.setup = null; Game.lineup = go.lineup; if (go.tlim != null) Game.tlim = go.tlim; if (go.stage) Game.stage = go.stage;   // o tempo do anfitrião vale para todos
+    Game.diff = go.diff; Game.mode = 'vs2'; Game.setup = null; Game.lineup = go.lineup; if (go.tlim != null) Game.tlim = go.tlim; if (go.pts != null) Game.ptsOpt = !!go.pts; if (go.stage) Game.stage = go.stage;   // o tempo do anfitrião vale para todos
     const l1 = go.lineup.find(e => e.team === 1 && e.slot === 0), l2 = go.lineup.find(e => e.team === 2 && e.slot === 0);
     Game.char1 = l1.char; Game.pal1 = l1.pal; Game.char2 = l2.char; Game.pal2 = l2.pal;
     // zera tudo que a simulação usa, para as telas partirem do mesmo estado
@@ -12896,7 +12904,7 @@ const Net = {
   checksum() {
     let h = 0; const add = v => { h = (Math.imul(h, 31) + (v | 0)) | 0; };
     for (const f of Game.F) { add(Math.round(f.x * 16)); add(Math.round(f.y * 16)); add(f.life); add(Math.round(f.power)); add(f.state); add(f.anim.id); add(f.anim.elem); }
-    add(Game.projs.length); add(Game.rs); return h;
+    add(Game.projs.length); add(Game.rs); if (Game.pts) { add(Game.score[0]); add(Game.score[1]); } return h;
   },
   // um tique de 1/60 s na luta: devolve se a tela mudou
   tick() {
@@ -13093,6 +13101,7 @@ const VERSUS = [
 ];
 const DIFF_TXT = () => DIFFS[Game.diff];
 const TIME_TXT = () => Game.tlim ? Game.tlim + ' SEGUNDOS' : 'INFINITO';
+function togglePts() { Game.ptsOpt = !Game.ptsOpt; try { localStorage.setItem('dpPts', Game.ptsOpt ? '1' : '0'); } catch (e) { } }
 function cycleTime(d) { const TL = [60, 99, 0]; const i = TL.indexOf(Game.tlim); Game.tlim = TL[(i + (d || 1) + TL.length) % TL.length]; try { localStorage.setItem('dpTime', String(Game.tlim)); } catch (e) { } }
 function cycleDiff(d) { Game.diff = (Game.diff + (d < 0 ? nDiffs() - 1 : 1)) % nDiffs(); }
 const lrEdge = () => (M1.edge.left || M2.edge.left) ? -1 : (M1.edge.right || M2.edge.right) ? 1 : 0;
@@ -13441,6 +13450,7 @@ const Scenes = {
       items = [
         ['', 'DIFICULDADE DA CPU:  ◄ ' + DIFF_TXT() + ' ►', 'A LENDÁRIA reflete projéteis e contra-ataca no ar.', () => cycleDiff(1), (d) => cycleDiff(d)],
         ['', 'TEMPO DA LUTA:  ◄ ' + TIME_TXT() + ' ►', 'Quanto dura cada round.', () => cycleTime(1), (d) => cycleTime(d)],
+        ['', 'MODO DE LUTA:  ◄ ' + (Game.ptsOpt ? 'POR PONTOS' : 'NORMAL') + ' ►', 'POR PONTOS: vida infinita; vence quem somar mais pontos com golpes, combos, especiais e supers (não vale na Equipe 3x3).', () => togglePts(), () => togglePts()],
         ['', 'CÂMERA NO INÍCIO DA LUTA:  ◄ ' + onOff(CamFX.on, 'LIGADA', 'DESLIGADA') + ' ►', 'Close em cada lutadora e a câmera abrindo antes do ROUND 1 (qualquer botão pula).', () => { CamFX.on = !CamFX.on; CamFX.save(); }, () => { CamFX.on = !CamFX.on; CamFX.save(); }],
         ['', 'CENA DE VITÓRIA:  ◄ ' + WinFX.NAMES[WinFX.style] + ' ►', 'Como a vencedora aparece no fim de cada round.', () => WinFX.cycle(1), (d) => WinFX.cycle(d)],
         ['', 'EFEITOS EXTRAS:  ◄ ' + onOff(VFX.on, 'LIGADOS', 'DESLIGADOS') + ' ►', 'Poeira, aura psíquica, rastros e faíscas de impacto.', () => { VFX.on = !VFX.on; VFX.reset(); saveVfx(); }, () => { VFX.on = !VFX.on; VFX.reset(); saveVfx(); }],
@@ -14296,6 +14306,13 @@ Scenes.team = function () {
   if (back()) undo(); else if ((C ? C.edge.a || C.edge.start : ok()) && okFresh()) confirm();
 };
 
+// ---- MODO PONTOS: vida infinita; golpe normal 10, especial 30, super 100, +dano/10, +5 por golpe extra do combo (até +50) ----
+function ptsScore(g) { const r = [0, 0]; if (g.score) { r[0] = g.score[0] | 0; r[1] = g.score[1] | 0; } return r; }
+function ptsAdd(att, kind, combo, dmg) {
+  const o = att && att.helper && att.hOwner ? att.hOwner : att; if (!o || !o.team) return;
+  const base = kind === 'H' ? 100 : kind === 'S' ? 30 : 10;
+  Game.score[o.team === 2 ? 1 : 0] += base + Math.round(dmg / 10) + (combo >= 2 ? 5 * Math.min(combo - 1, 10) : 0);
+}
 // ---------------- escolha do cenário ----------------
 const StageSel = {
   idx: 0, t: 0,
