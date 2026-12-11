@@ -4081,7 +4081,7 @@ function xivAssist(f, kula) {
           if (q.anim.etick === 0 && e === 6) Audio_.play(1700, 1, null, 1, 'xiv');
           if (q.anim.etick === 0 && e === 9) {
             Audio_.play(1700, 2, null, 1, 'xiv');
-            Game.addProj(o, { anim: 1703, x: q.x - 30 * q.facing, y: q.y - 30, vx: 4.5, hitAnim: 1704, box: 1703, ch: q.ch, pal: q.pal, extra: { facingFix: q.facing },
+            Game.addProj(o, { anim: 1703, x: q.x - 30 * q.facing, y: q.y - 30, vx: 4.5, hitAnim: 1704, box: 1703, ch: q.ch, pal: q.pal, extra: { facingFix: q.facing, boxList: [[-10, -56, 50, -2]] },   // caixa do tamanho da bola (a do arquivo encolhia junto com a escala 0,25 e virava um quadradinho)
               hd: HX({ dmg: 45, at: 'H', gf: 'M', gv: [-6, 0], av: [-4, -5], p: [4, 12], hs: [410, 0], kind: 'S', jug: 0, noCharScale: true }) }).vx = 4.5 * q.facing;
           }
           if (e >= 14) q.y -= 30;
