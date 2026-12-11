@@ -1670,7 +1670,7 @@ def(2010, {
     f.invul = 3; f.vx = 0; f.vy = 0; const a = f.anim;
     if (a.start(2)) f.snd(2000, 1);
     if (a.start(5)) { Game.addExplod({ anim: 2003, x: 3, y: 0, bind: f, facing: f.facing, pal: f.atl, id: 'crystal', life: 100 }); Game.addExplod({ anim: 2004, x: -2, y: -85, bind: f, facing: f.facing, pal: palAtlas(f.ch, 0), id: 'crystal', life: 100, scale: 0.7 }); }
-    if (a.start(5)) f.setHD(CB_HIT([-75, -110, 75, 110]));
+    if (a.start(5)) f.setHD(CB_HIT([-32, -126, 32, 8]));   // do tamanho do cristal (antes ia 75 px para cada lado e até 110 abaixo dela)
     if (f.contact) { f.removeExplod('crystal'); f.snd(1000, 2); Game.shake = 8; f.change(2020); return; }
     if (a.done) { f.removeExplod('crystal'); f.change(2020); }
   }
