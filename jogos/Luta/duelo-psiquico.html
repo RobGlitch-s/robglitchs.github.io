@@ -7922,7 +7922,7 @@ def(530, {
   run(f) { f.anim.loop = f.anim.fr.length - 1; if (f.anim.done) f.anim.elem = f.anim.fr.length - 1; if (f.contact) f.change(535); },   // a animação termina no último quadro e fica nele (antes piscava o 1º quadro a cada volta)
   land(f) { f.y = 0; f.change(52); }
 });
-def(535, { anim: 535, type: 'A', ph: 'A', mt: 'I', enter(f) { f.vx = -2.25; f.vy = -6.5; }, run(f) { f.anim.loop = f.anim.fr.length - 1; if (f.anim.done) f.anim.elem = f.anim.fr.length - 1; }, land(f) { f.y = 0; f.change(52); } });
+def(535, { anim: 535, type: 'A', ph: 'A', mt: 'I', enter(f) { f.vx = -2.25; f.vy = -6.5; }, run(f) { if (f.anim.id === 535) { f.anim.loop = f.anim.fr.length - 1; if (f.anim.done) { f.setAnim(41); f.anim.elem = 3; } } }, land(f) { f.y = 0; f.change(52); } });   // depois do quique ela se recupera: pose de queda do pulo (antes ficava parada na pose do chute)
 
 // ---- arremessos (perto: → ou ← + C = 610 · → ou ← + D = 630 · no ar: → ou ← + C/D = 645) ----
 const grab01 = (o, f) => { o.change(1150); o.thrower = f; o.setAnim(5030); o.facing = -f.facing; };
