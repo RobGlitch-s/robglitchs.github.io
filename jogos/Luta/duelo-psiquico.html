@@ -106,6 +106,7 @@
     </div>
     <p style="opacity:.8;margin:6px 0 0">Online: cada jogador usa o próprio teclado (qualquer um dos dois esquemas) ou controle; ENTER pergunta se quer sair da sala. Co-op: as duas jogadoras enfrentam juntas uma CPU mais resistente.</p>
     <p style="opacity:.8;margin:6px 0 0">Controles de Xbox, PlayStation (PS3/PS4/PS5, PS2 com adaptador) e genéricos funcionam: □/X = A, ✕/A = B, △/Y = C, ○/B = D, L1/LB = A+B, R1/RB = C+D, START = pausa. Para controles genéricos, configure os botões em OPÇÕES. Comandos considerando a lutadora virada para a direita.</p>
+    <p style="margin:8px 0 0"><b>Todas as personagens — MODO MAX (A+B+C no chão, com pelo menos 1 barra):</b> a barra de especial vai esvaziando sozinha (1 barra a cada 2,5 s) e, até acabar, os supers não gastam barra — use quantos quiser. Na Mix, trocar de Athena não interrompe o MAX.</p>
     <p style="margin:8px 0 0"><b>Todas as personagens — Assistentes (meia barra):</b> A+C = Kensou aparece na frente e solta o Super Psycho Ball · B+D = Kula aparece atrás e avança com o Diamond Edge (funciona até apanhando, defendendo ou caída)</p>
     <p style="margin:4px 0 0"><b>EQUIPE 3x3 (menu principal):</b> cada lado escolhe 3 lutadoras e luta com uma de cada vez. Quando uma cai, a próxima pula na tela e a luta continua na hora (sem tela nova); a vida de quem venceu não recupera e o tempo reinicia para a nova lutadora. Q / E (ou L3 / R3, ou os botões MIX do toque) trocam de lutadora no meio da luta, parada no chão, sem gastar barra (só precisa esperar um pouco para trocar de novo). Acabaram as três de um lado, o outro vence. Por enquanto vale contra a CPU e contra amigos no mesmo aparelho.</p>
     <p style="margin:4px 0 0"><b>Só a Mix Athena — Ajudantes — botão P (teclado: P; 2 barras):</b> ↓↙←↓↙← + P = a Athena 2003 pula na frente e solta o Super Psycho Ball Attack · ↓↘→↓↘→ + P = a Athena XIV pula atrás e solta o Crystal Shoot · ←↙↓↘→ + P = uma Athena aleatória pula em cima da inimiga e faz o Shining Crystal Bit (enquanto ela ainda está no Crystal Bit, ↓↙← + P faz ela soltar o Crystal Shot do golpe dela, sem gastar barra — se a Athena sorteada tiver esse golpe) · →↘↓↙← + P = uma Athena aleatória pula por cima da inimiga e faz o Phoenix Fang Arrow · <b>(1 barra)</b> ↓↙← + P = um clone da Mix corre para trás dela e de dentro sai uma Athena que solta o Psycho Shoot · ↓↘→ + P = o clone corre até a frente da inimiga e de dentro sai uma Athena que faz o Psycho Sword</p>
@@ -142,7 +143,7 @@
     </table>
     <h3>Supers</h3>
     <table>
-      <tr><td class="c">A+B+C</td><td>Modo MAX (1 barra): por ~12 s os supers de 2 barras custam 1 e especiais que acertam podem ser cancelados em outros especiais</td></tr>
+      <tr><td class="c">A+B+C</td><td>Modo MAX (precisa de 1 barra): a barra vai esvaziando e, até acabar, os supers não gastam barra; especiais que acertam podem ser cancelados em outros especiais</td></tr>
       <tr><td class="c">segurar B+C</td><td>Charge: carrega a barra de poder</td></tr>
       <tr><td class="c">↓↙←↓↙← + A/C</td><td>Shining Crystal Bit (1 barra, também no ar) — no primeiro contato dá um golpe forte e termina · A+B encerra</td></tr>
       <tr><td class="c">↓↙←↓↙← + A+C</td><td>Shining Crystal Bit MAX (2 barras) — a oponente fica presa tomando dano até o fim, e o Crystal Shoot final lança · A+B encerra</td></tr>
@@ -1115,7 +1116,8 @@ const def = (id, o) => { CUR.ST[id] = Object.assign({ type: 'S', mt: 'I', ph: 'S
 // HitDefs: dmg, gf (guardflag), at (L/M/H = fraco/médio/forte), gt (H alto, L baixo, T rasteira), gv/av (velocidade no chão/ar),
 // p [pausa atacante, pausa defensor], fall, hs (som de acerto), kind N/S/H (normal/especial/super), jug (custo juggle)
 const HD = (o) => Object.assign({ dmg: 40, gf: 'MA', at: 'L', gt: 'H', gv: [-6, 0], av: [-2, -4], p: [8, 9], fall: false, hs: [1, [0, 2]], kind: 'N', jug: 15, hitflag: 'MA' }, o);
-const superCost = (f, bars) => (bars > 1 && f.maxT > 0 ? bars - 1 : bars) * STOCK;
+const superCost = (f, bars) => (f.maxT > 0 ? 0 : bars * STOCK);   // MODO MAX: os supers não gastam barra enquanto ela esvazia
+const MAX_DRAIN = STOCK / 150;   // no MODO MAX a barra esvazia sozinha: 1 estoque a cada 2,5 s
 
 const ANIM_DEF = {
   stand: 0, walkF: 20, walkB: 21, crouchIn: 10, crouch: 11, crouchOut: 12, jumpStart: 40, jumpN: 41, jumpF: 42, jumpB: 43, land: 47,
@@ -1819,7 +1821,7 @@ def(3502, {
 // ---- MAX: ativação (B+C, 1 barra) ----
 def(70099, {
   anim: 70099, vel: [0, 0], enter(f) {
-    f.power -= STOCK; f.maxT = 720; f.flash = 10; Game.superPause(f, 18, 'MAX');
+    f.maxT = 2; f.flash = 10; Game.superPause(f, 18, 'MAX');
     Game.addExplod({ anim: 3516, x: f.x, y: -60, facing: f.facing, add: true });
     f.snd(9, 0, true);
   },
@@ -3093,7 +3095,7 @@ def(1065, {
   enter(f) { f.invul = 999; f.snd(1065, 0, true); f.snd(1065, 1); Game.addExplod({ anim: 1066, x: -8, y: 0, bind: f, facing: f.facing, pal: f.atl, add: true }); f.setHD(HX({ dmg: 0, gf: 'MA', gt: 'L', gv: [0, -7.5], av: [0, -7.8], p: [0, 5], fall: true, hs: [490, 0], kind: 'S', noCharScale: true, box: [-56, -122, 56, 3] })); },
   run(f) {
     f.invul = 2;
-    if (f.anim.start(6)) { f.power -= STOCK; f.maxT = 480; f.flash = 10; Game.addExplod({ anim: 1066, x: 0, y: 0, bind: f, facing: f.facing, pal: f.atl, add: true }); }
+    if (f.anim.start(6)) { f.maxT = 2; f.flash = 10; Game.addExplod({ anim: 1066, x: 0, y: 0, bind: f, facing: f.facing, pal: f.atl, add: true }); }
     if (f.anim.done) { f.invul = 0; f.change(0); }
   }
 });
@@ -4047,6 +4049,16 @@ function mixHelpStep() {
     G.explods = G.explods.filter(e => !out.includes(e.owner) && !out.includes(e.bind));
     G.helpers = G.helpers.filter(h => !h.gone);
   }
+}
+// ---- MODO MAX global (A+B+C, no chão, com pelo menos 1 barra): a barra vai esvaziando sozinha e, até acabar, os supers
+// não gastam barra (dá para usar quantos quiser). A XIII usa a animação própria dela (estado 70099).
+function maxTry(f) {
+  if (f.ch.id === 'kofm' || f.helper || !f.ctrl || f.type === 'A' || f.maxT > 0 || f.power < STOCK) return false;
+  const abc = ['a', 'b', 'c'].every(k => f.pr(k) || Game.frame - (f.lastPress[k] || -99) <= 3) && ['a', 'b', 'c'].some(k => f.pr(k));
+  if (!abc) return false;
+  f.consume(); f.maxT = 2; f.flash = 10; f.vx = 0; Game.superPause(f, 18, 'MAX'); Audio_.play(6, 6);
+  const K = CHARS.kofm; if (K && K.pack.anims[3516]) Game.addExplod({ anim: 3516, x: f.x, y: -60, facing: f.facing, ch: K, pal: palAtlas(K, 0), add: true });
+  return true;
 }
 // chamada global (todas menos a XIV, que tem a própria checagem no preCommands): A+C ou B+D sem nenhum comando de
 // especial na hora. A+B+C (modo MAX) e B+C+D não chamam; → + A+C da 2003 também não.
@@ -9785,14 +9797,14 @@ class Fighter {
     // situação atual (charge, defesa, pulo): a nova personagem continua no mesmo ponto
     const was = { st: this.state, charge: !!(this.def && this.def.charge), y: this.y, vx: this.vx, vy: this.vy, stun: this.stun, time: this.time, chgT: this.chgT || 0, hop: this.hop, superJ: this.superJ };
     const keep = {};
-    for (const k of ['side', 'team', 'slot', 'ai', 'tgt', 'ctl', 'power', 'life', 'redLife', 'dead', 'x', 'facing', 'hist', 'buf', 'lastPress', 'inp', 'dir', 'mix', 'pure', 'assistT', 'mixPal', 'mixT', 'defMul', 'combo', 'comboDmg', 'tm', 'tmCd']) keep[k] = this[k];
+    for (const k of ['side', 'team', 'slot', 'ai', 'tgt', 'ctl', 'power', 'life', 'redLife', 'dead', 'x', 'facing', 'hist', 'buf', 'lastPress', 'inp', 'dir', 'mix', 'pure', 'assistT', 'mixPal', 'mixT', 'defMul', 'combo', 'comboDmg', 'tm', 'tmCd', 'maxT']) keep[k] = this[k];
     Game.explods = Game.explods.filter(e => e.owner !== this && e.bind !== this);   // efeitos presos na personagem anterior
     for (const k of Object.keys(this)) delete this[k];   // estados próprios da personagem anterior (cristais, contadores...) somem
     Object.assign(this, keep);
     const ch = CHARS[id]; this.ch = ch; this.ST = ch.ST; this.atl = palAtlas(ch, (this.mixPal || 0) % ch.palNames.length); this.anim = new Anim(0, ch.pack.anims);
     this.y = 0; this.vx = 0; this.vy = 0; this.pause = 0; this.shakeT = 0; this.invul = 0; this.trail = [];
     this.comboShow = null; this.juggle = 15; this.push = true; this.hd = null; this.contact = false;
-    this.cpuGuard = 0; this.cpuMove = 0; this.maxT = 0; this.noBound = false; this.orbs = false; this.reflecting = false;
+    this.cpuGuard = 0; this.cpuMove = 0; this.noBound = false; this.orbs = false; this.reflecting = false;   // o MODO MAX continua na troca da Mix
     this.change(0);
     if (was.charge) {   // continua carregando com o charge da nova personagem
       const cid = Object.keys(this.ST).map(Number).find(n => this.ST[n].charge && n !== 853 && n !== 851 && n !== 912);
@@ -9947,6 +9959,7 @@ class Fighter {
   tryCommands() {
     if (this.life <= 0 || Game.roundState !== 'fight') return;
     let id = 0;
+    if (maxTry(this)) return;   // A+B+C: MODO MAX (todas as Athenas) — antes das assistentes (A+C) da XIV
     if (this.ch.preCommands && this.ch.preCommands(this)) return;
     if (assistTry(this)) return;   // assistentes da XIV (golpe global)
     if (mixHelpTry(this)) return;  // Mix Athena: outras Athenas entram para ajudar
@@ -9988,7 +10001,7 @@ class Fighter {
     if (this.anim === an && an.sets === sets0) an.ranAt = an.stepN;   // quadro já processado (a pausa de acerto não repete sons e golpes)
     if (this.invul > 0) this.invul--;
     if (this.assistT > 0) this.assistT--;
-    if (this.maxT > 0) { this.maxT--; if (Game.mode === 'train' && Game.trainPower) this.maxT = Math.max(this.maxT, 2); }
+    if (this.maxT > 0 && !this.helper) { this.power -= MAX_DRAIN; if (this.power <= 0) { this.power = 0; this.maxT = 0; } else this.maxT = 2; }   // MODO MAX: dura até a barra esvaziar
     if (this.after > 0) this.after--; if (this.pfxT > 0) this.pfxT--; if (this.flash > 0) this.flash--;
     this.time++;
   }
@@ -12333,7 +12346,7 @@ function drawHUD() {
   // power
   const pw = (f, x, flip) => {
     if (f.maxT > 0) {
-      drawBar(x, 224, 110, 6, f.maxT / 720, 0, flip, g.frame % 8 < 4 ? '#ff4fb0' : '#ffd23f');
+      drawBar(x, 224, 110, 6, f.power / f.pmax, 0, flip, g.frame % 8 < 4 ? '#ff4fb0' : '#ffd23f');
       txt('MAX', flip ? x + 116 : x - 6, 222, '#ffd23f', 8, flip ? 'left' : 'right');
       return;
     }
