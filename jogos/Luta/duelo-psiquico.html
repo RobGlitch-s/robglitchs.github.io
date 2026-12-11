@@ -1618,7 +1618,7 @@ def(2000, {
   enter(f) { f.power -= superCost(f, 1); f.invul = 999; Game.superPause(f, 40, 'SHINING CRYSTAL BIT'); f.crystal = 0; f.hd = null; },
   run(f) {
     f.invul = 3; const a = f.anim;
-    if (a.start(8)) f.setHD(CB_HIT([-70, -116, 70, 8]));
+    if (a.start(8)) f.setHD(CB_HIT([-32, -126, 32, 8]));   // do tamanho do cristal (antes pegava 70 px para cada lado)
     if (a.start(2)) f.snd(2000, 0, true);
     if (a.start(3)) f.snd(2000, 1);
     // como no CNS: 2004 (cristal e barreira, escala .7) e 2003 (brilho) ficam presos nela por 180 quadros; 2001 = anel no chão (escala .8)
@@ -1651,13 +1651,13 @@ def(2500, {
     f.orbs = false;
     const e = a.elem + 1;
     if (a.etick === 0 && CBMAX_ELEMS.has(e))
-      f.setHD(HD({ dmg: 7, at: 'M', gf: 'M', gv: [0, 0], av: [-0.5, -7.8], p: [0, 4], fall: false, hs: [1, 3], kind: 'H', hitflag: 'MAF', jug: 0, noScale: true, stun: 19, box: [-80, -116, 80, 8] }));
+      f.setHD(HD({ dmg: 7, at: 'M', gf: 'M', gv: [0, 0], av: [-0.5, -7.8], p: [0, 4], fall: false, hs: [1, 3], kind: 'H', hitflag: 'MAF', jug: 0, noScale: true, stun: 19, box: [-36, -126, 36, 8] }));
     // Crystal Shoot: último acerto lança a oponente (e destrói qualquer projétil inimigo na explosão)
     if (a.elem >= 68 && a.elem <= 70) Game.breakProjs(f, [-110, -140, 110, 10]);
     if (a.start(69)) {
       f.orbs = false; f.removeExplod('crystal'); f.snd(1000, 2); Game.shake = 10;
       Game.addExplod({ anim: 3551, x: f.x, y: -60, facing: f.facing, add: true });
-      f.setHD(HD({ dmg: 60, at: 'H', gf: 'M', gv: [-4, -7.8], av: [-5, -9], p: [5, 12], fall: true, hs: [1, 12], kind: 'H', hitflag: 'MAF', jug: 0, noScale: true, box: [-110, -140, 110, 10] }));
+      f.setHD(HD({ dmg: 60, at: 'H', gf: 'M', gv: [-4, -7.8], av: [-5, -9], p: [5, 12], fall: true, hs: [1, 12], kind: 'H', hitflag: 'MAF', jug: 0, noScale: true, box: [-60, -140, 60, 10] }));
     }
     if (a.done) f.toIdle();
   }
