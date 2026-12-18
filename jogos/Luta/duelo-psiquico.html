@@ -795,7 +795,7 @@ const Audio_ = {
     })());
     await Promise.all(jobs); this.ready = true;
   },
-  play(g, n, chan, vol, cid) {
+  play(g, n, chan, vol, cid, delay) {
     if (!this.ctx || this.mute) return;
     if (this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) { } }
     // [a, b] = sorteia de a até b · [a, b, c, ...] (3 ou mais) = sorteia um dos valores da lista (não mexe no aleatório da luta)
@@ -805,7 +805,7 @@ const Audio_ = {
     if (chan && this.voice[chan]) { try { this.voice[chan].stop(); } catch (e) { } }
     const s = this.ctx.createBufferSource(); s.buffer = b;
     const gn = this.ctx.createGain(); gn.gain.value = vol == null ? 1 : vol;
-    s.connect(gn); gn.connect(this.master); s.start();
+    s.connect(gn); gn.connect(this.master); s.start(delay > 0 ? this.ctx.currentTime + delay : 0);
     if (chan) this.voice[chan] = s;
   },
   stop(chan) { const v = this.voice[chan]; if (v) { try { v.stop(); } catch (e) { } this.voice[chan] = null; } }
@@ -1295,7 +1295,7 @@ function defCommon() {
   def(181, { anim: A.win1, vel: [0, 0], enter(f) { sfx(f, 'win1', true); } });
   def(182, { anim: A.win2, vel: [0, 0], enter(f) { sfx(f, 'win2', true); } });
   def(170, { anim: A.lose, vel: [0, 0], enter(f) { sfx(f, 'lose', true); } });
-  def(190, { anim: A.intro, vel: [0, 0], enter(f) { if (f.side === 1 || !f.opp || f.opp.ch !== f.ch) sfx(f, 'intro', true); }, run(f) { if (f.anim.done) f.change(0); } });
+  def(190, { anim: A.intro, vel: [0, 0], enter(f) { const s = f.ch.S.intro; if (s) f.introSnd(s[0], s[1]); }, run(f) { if (f.anim.done) f.change(0); } });
 }
 
 // Refletores: repetir o comando (↓↙← + chute) com a parede ativa estende o refletor (+30 quadros, até 4 vezes)
@@ -5766,7 +5766,7 @@ def(700, dodge95); def(701, dodge95);
 def(190, {
   anim: 190, vel: [0, 0],
   enter(f) {
-    if (f.side === 1 || !f.opp || f.opp.ch !== f.ch) f.snd(190, 0, true);
+    f.introSnd(190, 0);
     f.uni95 = Game.addExplod({ anim: 191, x: 0, y: 0, bind: f, facing: f.facing, pal: f.atl, front: true });
   },
   run(f) {
@@ -9026,7 +9026,7 @@ def(190, {
     const a = f.anim;
     if (a.start(2)) { f.snd(8900, 0); Game.addExplod({ anim: 8901, x: f.x - 20 * f.facing, y: f.y - 110, facing: f.facing, pal: f.atl, vx: -f.facing, vy: -1 }); }
     if (a.start(10)) f.snd(190, 11, true);
-    if (f.time === 93 && (f.side === 1 || !f.opp || f.opp.ch !== f.ch)) f.snd(190, 10, true);
+    if (f.time === 93) f.introSnd(190, 10);
     if (a.done) f.change(0);
   }
 });
@@ -9845,7 +9845,14 @@ class Fighter {
   }
   setHD(h) { this.hd = Object.assign({}, h, { used: false }); }
   setAnim(id, alt) { this.anim.set(this.anim.has(id) ? id : alt != null && this.anim.has(alt) ? alt : this.anim.id); }
-  snd(g, n, voice, vol) { Audio_.play(g, n, voice || this.ch.voiceG.has(g) ? 'v' + this.side : null, vol, this.ch.id); }
+  snd(g, n, voice, vol, delay) { Audio_.play(g, n, voice || this.ch.voiceG.has(g) ? 'v' + this.side : null, vol, this.ch.id, delay); }
+  // fala da apresentação: com a MESMA personagem nos dois lados, a do lado 2 fala logo depois da do lado 1 (antes ficava muda)
+  introSnd(g, n) {
+    let d = 0;
+    if (this.side !== 1 && this.opp && this.opp.ch === this.ch) { const b = Audio_.buf[this.ch.id + ':' + g + '_' + (Array.isArray(n) ? n[0] : n)]; d = b ? b.duration + 0.15 : 1; }
+    if (d) Audio_.play(g, n, 'vi' + this.side, 1, this.ch.id, d);   // canal próprio: outra fala dela não cancela a que está agendada
+    else this.snd(g, n, true);
+  }
   sfx(k, voice, vol) { const s = this.ch.S[k]; if (s) this.snd(s[0], s[1], voice, vol); }
   // Shining Crystal Bit: invencível a tudo (golpes, projéteis, agarrões), menos na fase do Crystal Shoot
   crystalGuard() { const d = this.def; return !!(d && d.crystal) && !(d.shootElem && this.anim.elem >= d.shootElem); }
